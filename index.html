@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Cycle Tracker</title>
+<!-- Home-screen app appearance on iPhone / iPad -->
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="Cycle" />
+<meta name="theme-color" content="#fdf6f8" />
+<meta name="mobile-web-app-capable" content="yes" />
+<!-- Pink heart icon for the home screen (inline SVG, no external file needed) -->
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%23fdf6f8'/%3E%3Cpath d='M90 142c-7-6-52-38-52-74 0-19 15-32 32-32 11 0 18 6 20 11 2-5 9-11 20-11 17 0 32 13 32 32 0 36-45 68-52 74z' fill='%23e8769a'/%3E%3C/svg%3E" />
+<style>
+  :root {
+    --bg: #fdf6f8;
+    --card: #ffffff;
+    --ink: #3a2f33;
+    --muted: #9a8a90;
+    --line: #f0e2e7;
+    --rose: #e8769a;
+    --rose-soft: #fbdce5;
+    --fertile: #bfe3c9;
+    --fertile-soft: #e4f3e9;
+    --ovu: #6bbf84;
+    --period: #f3a4bd;
+    --accent: #d65d83;
+    --shadow: 0 6px 24px rgba(170, 90, 120, 0.10);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 24px 16px 64px; }
+  header.app { text-align: center; margin-bottom: 24px; }
+  header.app h1 { margin: 0; font-size: 1.7rem; letter-spacing: -0.5px; }
+  header.app h1 .heart { color: var(--rose); }
+  header.app p { margin: 4px 0 0; color: var(--muted); font-size: 0.92rem; }
+
+  .card {
+    background: var(--card);
+    border-radius: 18px;
+    box-shadow: var(--shadow);
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .card h2 { margin: 0 0 14px; font-size: 1.05rem; }
+
+  /* Summary tiles */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .tile {
+    background: var(--bg);
+    border-radius: 14px;
+    padding: 14px 16px;
+    border: 1px solid var(--line);
+  }
+  .tile .label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); }
+  .tile .value { font-size: 1.35rem; font-weight: 600; margin-top: 2px; }
+  .tile .sub { font-size: 0.8rem; color: var(--muted); }
+  .tile.highlight { background: var(--fertile-soft); border-color: var(--fertile); }
+  .tile.highlight .value { color: var(--ovu); }
+
+  /* Calendar */
+  .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .cal-head .month-label { font-weight: 600; font-size: 1.05rem; }
+  .nav-btn {
+    border: 1px solid var(--line); background: var(--card); color: var(--ink);
+    width: 36px; height: 36px; border-radius: 10px; cursor: pointer; font-size: 1.1rem;
+    display: inline-flex; align-items: center; justify-content: center; transition: background .15s;
+  }
+  .nav-btn:hover { background: var(--bg); }
+  .grid7 { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+  .month-block { margin-bottom: 22px; }
+  .month-block:last-child { margin-bottom: 0; }
+  .month-title { font-weight: 600; font-size: 0.95rem; margin: 0 0 8px; color: var(--ink); }
+  .month-title.is-current { color: var(--accent); }
+  .dow { text-align: center; font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; padding-bottom: 4px; }
+  .day {
+    aspect-ratio: 1 / 1; border-radius: 10px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; font-size: 0.9rem; cursor: pointer;
+    border: 1px solid transparent; position: relative; transition: transform .1s;
+    background: var(--bg);
+  }
+  .day:hover { transform: scale(1.05); }
+  .day.empty { background: transparent; cursor: default; }
+  .day.today { border-color: var(--accent); font-weight: 700; }
+  .day.period { background: var(--period); color: #fff; }
+  .day.predicted-period { background: var(--rose-soft); color: var(--accent); }
+  .day.fertile { background: var(--fertile-soft); color: #2f7a48; }
+  .day.ovulation { background: var(--ovu); color: #fff; font-weight: 700; }
+  .day .dot { position: absolute; bottom: 6px; width: 5px; height: 5px; border-radius: 50%; }
+  .day.logged-dot::after { content: ""; position: absolute; top: 5px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--rose); }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 14px; font-size: 0.78rem; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .swatch { width: 13px; height: 13px; border-radius: 4px; display: inline-block; }
+
+  /* Forms / lists */
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 0.74rem; color: var(--muted); }
+  input[type="date"], input[type="number"] {
+    border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; font-size: 0.95rem;
+    background: var(--bg); color: var(--ink); font-family: inherit;
+  }
+  button.primary {
+    background: var(--accent); color: #fff; border: none; border-radius: 10px;
+    padding: 10px 18px; font-size: 0.95rem; cursor: pointer; font-weight: 600; transition: filter .15s;
+  }
+  button.primary:hover { filter: brightness(1.05); }
+  button.ghost {
+    background: transparent; border: 1px solid var(--line); color: var(--muted);
+    border-radius: 8px; padding: 5px 10px; font-size: 0.8rem; cursor: pointer;
+  }
+  button.ghost:hover { color: var(--accent); border-color: var(--rose-soft); }
+
+  ul.log { list-style: none; margin: 14px 0 0; padding: 0; }
+  ul.log li {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 4px; border-bottom: 1px solid var(--line); font-size: 0.92rem;
+  }
+  ul.log li:last-child { border-bottom: none; }
+  ul.log .when { color: var(--muted); font-size: 0.8rem; }
+  .empty-note { color: var(--muted); font-size: 0.9rem; margin: 10px 0 0; }
+
+  .settings-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .settings-row:last-child { border-bottom: none; }
+  .settings-row .desc { font-size: 0.78rem; color: var(--muted); }
+  .settings-row input { width: 90px; }
+
+  footer.app { text-align: center; color: var(--muted); font-size: 0.78rem; margin-top: 8px; }
+  .disclaimer { font-size: 0.72rem; color: var(--muted); text-align: center; margin-top: 18px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="app">
+    <h1>Cycle Tracker <span class="heart">&#9825;</span></h1>
+    <p>Private period &amp; fertility planning &mdash; all data stays on this device</p>
+  </header>
+
+  <!-- Summary -->
+  <section class="card">
+    <h2>Overview</h2>
+    <div class="tiles" id="tiles"></div>
+  </section>
+
+  <!-- Calendar -->
+  <section class="card">
+    <div class="cal-head">
+      <button class="nav-btn" id="prevMonth" aria-label="Previous month">&#8249;</button>
+      <span class="month-label" id="monthLabel"></span>
+      <button class="nav-btn" id="nextMonth" aria-label="Next month">&#8250;</button>
+    </div>
+    <div id="monthsWrap"></div>
+    <div class="legend">
+      <span><i class="swatch" style="background:var(--period)"></i> Period</span>
+      <span><i class="swatch" style="background:var(--rose-soft)"></i> Predicted period</span>
+      <span><i class="swatch" style="background:var(--fertile-soft)"></i> Fertile window</span>
+      <span><i class="swatch" style="background:var(--ovu)"></i> Ovulation (best day)</span>
+    </div>
+  </section>
+
+  <!-- Log a period -->
+  <section class="card">
+    <h2>Log a period start</h2>
+    <div class="row">
+      <div class="field">
+        <label for="periodDate">First day of period</label>
+        <input type="date" id="periodDate" />
+      </div>
+      <button class="primary" id="addPeriod">Add</button>
+    </div>
+    <ul class="log" id="periodList"></ul>
+    <p class="empty-note" id="emptyNote" style="display:none;">No periods logged yet. Add the first day of a recent period to start getting predictions.</p>
+  </section>
+
+  <!-- Settings -->
+  <section class="card">
+    <h2>Settings</h2>
+    <div class="settings-row">
+      <div>
+        Average cycle length
+        <div class="desc">Days from one period start to the next. Auto-calculated from your logs once you have 2+ periods.</div>
+      </div>
+      <input type="number" id="cycleLen" min="20" max="45" />
+    </div>
+    <div class="settings-row">
+      <div>
+        Period length
+        <div class="desc">How many days the period typically lasts.</div>
+      </div>
+      <input type="number" id="periodLen" min="1" max="10" />
+    </div>
+    <div class="settings-row">
+      <div>
+        Luteal phase length
+        <div class="desc">Days from ovulation to next period. Usually ~14. Ovulation is estimated as next period minus this.</div>
+      </div>
+      <input type="number" id="lutealLen" min="9" max="17" />
+    </div>
+    <div class="settings-row">
+      <div>
+        Auto cycle length
+        <div class="desc">Use the average from your logged periods instead of a fixed number.</div>
+      </div>
+      <input type="checkbox" id="autoCycle" style="width:auto; transform:scale(1.3);" />
+    </div>
+  </section>
+
+  <p class="disclaimer">
+    Predictions are estimates based on average cycle math and are not a substitute for medical advice or
+    a reliable form of contraception. For conception planning, fertile-window timing is a guide &mdash;
+    consult a healthcare provider for personalised guidance.
+  </p>
+  <footer class="app">Built with care &middot; Your data never leaves this browser.</footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var STORE_KEY = "cycleTracker.v1";
+  var DAY_MS = 86400000;
+
+  // ---------- State ----------
+  var state = load() || {
+    periods: [],          // array of "YYYY-MM-DD" (first day of period)
+    cycleLen: 28,
+    periodLen: 5,
+    lutealLen: 14,
+    autoCycle: true
+  };
+  var viewDate = new Date();
+  viewDate.setDate(1);
+
+  // ---------- Date helpers ----------
+  function pad(n) { return n < 10 ? "0" + n : "" + n; }
+  function toKey(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function fromKey(s) { var p = s.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function startOfDay(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+  function addDays(d, n) { var x = startOfDay(d); x.setDate(x.getDate() + n); return x; }
+  function daysBetween(a, b) { return Math.round((startOfDay(b) - startOfDay(a)) / DAY_MS); }
+  function fmtLong(d) {
+    return d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+  }
+  function fmtShort(d) {
+    return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  }
+
+  // ---------- Persistence ----------
+  function load() {
+    try { return JSON.parse(localStorage.getItem(STORE_KEY)); }
+    catch (e) { return null; }
+  }
+  function save() {
+    localStorage.setItem(STORE_KEY, JSON.stringify(state));
+  }
+
+  // ---------- Derived data ----------
+  function sortedPeriods() {
+    return state.periods.slice().sort();
+  }
+
+  function avgCycleFromLogs() {
+    var p = sortedPeriods();
+    if (p.length < 2) return null;
+    var gaps = [];
+    for (var i = 1; i < p.length; i++) {
+      var g = daysBetween(fromKey(p[i - 1]), fromKey(p[i]));
+      if (g >= 15 && g <= 60) gaps.push(g); // ignore implausible gaps
+    }
+    if (!gaps.length) return null;
+    var sum = gaps.reduce(function (a, b) { return a + b; }, 0);
+    return Math.round(sum / gaps.length);
+  }
+
+  function effectiveCycleLen() {
+    var auto = avgCycleFromLogs();
+    if (state.autoCycle && auto) return auto;
+    return state.cycleLen;
+  }
+
+  // Build a map of dateKey -> type for a range of upcoming cycles.
+  // Types: "period", "predicted-period", "fertile", "ovulation"
+  function buildPredictionMap() {
+    var map = {};
+    var p = sortedPeriods();
+    var cycle = effectiveCycleLen();
+    var pLen = state.periodLen;
+    var luteal = state.lutealLen;
+
+    // Mark actual logged periods.
+    p.forEach(function (key) {
+      var start = fromKey(key);
+      for (var d = 0; d < pLen; d++) {
+        map[toKey(addDays(start, d))] = "period";
+      }
+    });
+
+    if (!p.length) return map;
+
+    // Anchor future predictions on the last logged period.
+    var lastStart = fromKey(p[p.length - 1]);
+    var today = startOfDay(new Date());
+
+    // Generate predicted cycles forward (cover ~12 cycles ahead).
+    for (var c = 1; c <= 13; c++) {
+      var predStart = addDays(lastStart, cycle * c);
+      // Predicted period days (don't overwrite a real logged period).
+      for (var pd = 0; pd < pLen; pd++) {
+        var pk = toKey(addDays(predStart, pd));
+        if (map[pk] !== "period") map[pk] = "predicted-period";
+      }
+      // Ovulation = predicted period start - luteal phase.
+      var ovu = addDays(predStart, -luteal);
+      // Fertile window: 5 days before ovulation through 1 day after.
+      for (var f = -5; f <= 1; f++) {
+        var fk = toKey(addDays(ovu, f));
+        if (map[fk] !== "period" && map[fk] !== "predicted-period") map[fk] = "fertile";
+      }
+      var ok = toKey(ovu);
+      if (map[ok] !== "period" && map[ok] !== "predicted-period") map[ok] = "ovulation";
+    }
+
+    // Also project a fertile window / ovulation for the CURRENT cycle in progress,
+    // anchored on the last period (c = 0 case) if it lands today or later.
+    var curOvu = addDays(lastStart, cycle - luteal);
+    if (daysBetween(today, curOvu) >= -7) {
+      for (var cf = -5; cf <= 1; cf++) {
+        var cfk = toKey(addDays(curOvu, cf));
+        if (!map[cfk]) map[cfk] = "fertile";
+      }
+      var cok = toKey(curOvu);
+      if (map[cok] !== "period") map[cok] = "ovulation";
+    }
+
+    return map;
+  }
+
+  // Next upcoming events relative to today.
+  function nextEvents() {
+    var p = sortedPeriods();
+    if (!p.length) return null;
+    var cycle = effectiveCycleLen();
+    var luteal = state.lutealLen;
+    var lastStart = fromKey(p[p.length - 1]);
+    var today = startOfDay(new Date());
+
+    // Walk forward to find the next period start strictly after today (or today).
+    var nextPeriod = lastStart;
+    while (daysBetween(today, nextPeriod) < 0) {
+      nextPeriod = addDays(nextPeriod, cycle);
+    }
+    if (daysBetween(today, nextPeriod) < 0) nextPeriod = addDays(nextPeriod, cycle);
+
+    // Find next ovulation (period start - luteal) that is today or later.
+    var ovu = addDays(nextPeriod, -luteal);
+    if (daysBetween(today, ovu) < 0) {
+      ovu = addDays(addDays(nextPeriod, cycle), -luteal);
+    }
+
+    var cycleDay = daysBetween(lastStart, today) + 1; // day 1 = first day of last period
+
+    return {
+      cycle: cycle,
+      nextPeriod: nextPeriod,
+      daysToPeriod: daysBetween(today, nextPeriod),
+      ovulation: ovu,
+      daysToOvu: daysBetween(today, ovu),
+      fertileStart: addDays(ovu, -5),
+      fertileEnd: addDays(ovu, 1),
+      cycleDay: cycleDay
+    };
+  }
+
+  // ---------- Rendering ----------
+  function renderTiles() {
+    var el = document.getElementById("tiles");
+    var ev = nextEvents();
+    if (!ev) {
+      el.innerHTML = '<div class="tile"><div class="label">Get started</div>' +
+        '<div class="value" style="font-size:1rem;">Log a period &darr;</div>' +
+        '<div class="sub">Predictions appear once you add a period start.</div></div>';
+      return;
+    }
+    var today = startOfDay(new Date());
+    var inFertile = today >= startOfDay(ev.fertileStart) && today <= startOfDay(ev.fertileEnd);
+
+    function dayWord(n) { return n === 1 ? "day" : "days"; }
+
+    el.innerHTML = [
+      tile("Cycle day", ev.cycleDay, "of ~" + ev.cycle + " day cycle", false),
+      tile("Next period", fmtShort(ev.nextPeriod),
+           ev.daysToPeriod === 0 ? "today" : "in " + ev.daysToPeriod + " " + dayWord(ev.daysToPeriod), false),
+      tile("Ovulation", fmtShort(ev.ovulation),
+           ev.daysToOvu === 0 ? "today" : (ev.daysToOvu > 0 ? "in " + ev.daysToOvu + " " + dayWord(ev.daysToOvu) : Math.abs(ev.daysToOvu) + " " + dayWord(Math.abs(ev.daysToOvu)) + " ago"), true),
+      tile("Fertile window", fmtShort(ev.fertileStart) + " &ndash; " + fmtShort(ev.fertileEnd),
+           inFertile ? "&#9733; fertile now" : "best days to conceive", false)
+    ].join("");
+  }
+
+  function tile(label, value, sub, highlight) {
+    return '<div class="tile' + (highlight ? " highlight" : "") + '">' +
+      '<div class="label">' + label + '</div>' +
+      '<div class="value">' + value + '</div>' +
+      '<div class="sub">' + sub + '</div></div>';
+  }
+
+  var MONTHS_SHOWN = 3; // current + next two, so a full cycle and the next are visible together
+
+  function renderCalendar() {
+    var first = new Date(viewDate.getFullYear(), viewDate.getMonth(), 1);
+    var last = new Date(viewDate.getFullYear(), viewDate.getMonth() + MONTHS_SHOWN - 1, 1);
+    document.getElementById("monthLabel").textContent =
+      first.toLocaleDateString(undefined, { month: "short" }) + " – " +
+      last.toLocaleDateString(undefined, { month: "short", year: "numeric" });
+
+    var map = buildPredictionMap();
+    var loggedSet = {};
+    state.periods.forEach(function (k) { loggedSet[k] = true; });
+    var todayKey = toKey(startOfDay(new Date()));
+    var now = new Date();
+    var curMonthKey = now.getFullYear() + "-" + now.getMonth();
+
+    var wrap = document.getElementById("monthsWrap");
+    wrap.innerHTML = "";
+    for (var m = 0; m < MONTHS_SHOWN; m++) {
+      var d = new Date(viewDate.getFullYear(), viewDate.getMonth() + m, 1);
+      wrap.appendChild(buildMonthBlock(d, map, loggedSet, todayKey, curMonthKey));
+    }
+  }
+
+  function buildMonthBlock(d, map, loggedSet, todayKey, curMonthKey) {
+    var year = d.getFullYear();
+    var month = d.getMonth();
+
+    var block = document.createElement("div");
+    block.className = "month-block";
+
+    var title = document.createElement("div");
+    title.className = "month-title";
+    if (year + "-" + month === curMonthKey) title.classList.add("is-current");
+    title.textContent = d.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+    block.appendChild(title);
+
+    var dow = document.createElement("div");
+    dow.className = "grid7";
+    ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].forEach(function (name) {
+      var c = document.createElement("div");
+      c.className = "dow";
+      c.textContent = name;
+      dow.appendChild(c);
+    });
+    block.appendChild(dow);
+
+    var grid = document.createElement("div");
+    grid.className = "grid7";
+
+    var firstDay = new Date(year, month, 1).getDay();
+    var daysInMonth = new Date(year, month + 1, 0).getDate();
+
+    for (var i = 0; i < firstDay; i++) {
+      var blank = document.createElement("div");
+      blank.className = "day empty";
+      grid.appendChild(blank);
+    }
+    for (var dnum = 1; dnum <= daysInMonth; dnum++) {
+      var key = toKey(new Date(year, month, dnum));
+      var cell = document.createElement("div");
+      cell.className = "day";
+      var type = map[key];
+      if (type) cell.classList.add(type);
+      if (key === todayKey) cell.classList.add("today");
+      if (loggedSet[key]) cell.classList.add("logged-dot");
+      cell.textContent = dnum;
+      cell.title = type ? labelFor(type) : "";
+      cell.setAttribute("data-key", key);
+      cell.addEventListener("click", onDayClick);
+      grid.appendChild(cell);
+    }
+    block.appendChild(grid);
+    return block;
+  }
+
+  function labelFor(type) {
+    return {
+      "period": "Period",
+      "predicted-period": "Predicted period",
+      "fertile": "Fertile window",
+      "ovulation": "Ovulation — best day to conceive"
+    }[type] || "";
+  }
+
+  function onDayClick(e) {
+    var key = e.currentTarget.getAttribute("data-key");
+    var isLogged = state.periods.indexOf(key) !== -1;
+    if (isLogged) {
+      if (confirm("Remove logged period starting " + fmtLong(fromKey(key)) + "?")) {
+        state.periods = state.periods.filter(function (k) { return k !== key; });
+        afterChange();
+      }
+    } else {
+      if (confirm("Log a period starting " + fmtLong(fromKey(key)) + "?")) {
+        state.periods.push(key);
+        afterChange();
+      }
+    }
+  }
+
+  function renderList() {
+    var list = document.getElementById("periodList");
+    var note = document.getElementById("emptyNote");
+    list.innerHTML = "";
+    var p = sortedPeriods().reverse(); // newest first
+    if (!p.length) { note.style.display = "block"; return; }
+    note.style.display = "none";
+
+    p.forEach(function (key, idx) {
+      var d = fromKey(key);
+      var li = document.createElement("li");
+      var left = document.createElement("div");
+      left.innerHTML = "<strong>" + fmtLong(d) + "</strong>";
+
+      // Show gap to the previous (older) period if available.
+      var older = p[idx + 1];
+      if (older) {
+        var gap = daysBetween(fromKey(older), d);
+        var span = document.createElement("div");
+        span.className = "when";
+        span.textContent = gap + "-day cycle";
+        left.appendChild(span);
+      }
+
+      var del = document.createElement("button");
+      del.className = "ghost";
+      del.textContent = "Remove";
+      del.addEventListener("click", function () {
+        state.periods = state.periods.filter(function (k) { return k !== key; });
+        afterChange();
+      });
+
+      li.appendChild(left);
+      li.appendChild(del);
+      list.appendChild(li);
+    });
+  }
+
+  function renderSettings() {
+    var auto = avgCycleFromLogs();
+    var cycleInput = document.getElementById("cycleLen");
+    cycleInput.value = (state.autoCycle && auto) ? auto : state.cycleLen;
+    cycleInput.disabled = state.autoCycle && !!auto;
+    document.getElementById("periodLen").value = state.periodLen;
+    document.getElementById("lutealLen").value = state.lutealLen;
+    document.getElementById("autoCycle").checked = state.autoCycle;
+  }
+
+  function renderAll() {
+    renderTiles();
+    renderCalendar();
+    renderList();
+    renderSettings();
+  }
+
+  function afterChange() {
+    save();
+    renderAll();
+  }
+
+  // ---------- Events ----------
+  document.getElementById("prevMonth").addEventListener("click", function () {
+    viewDate.setMonth(viewDate.getMonth() - 1);
+    renderCalendar();
+  });
+  document.getElementById("nextMonth").addEventListener("click", function () {
+    viewDate.setMonth(viewDate.getMonth() + 1);
+    renderCalendar();
+  });
+
+  document.getElementById("addPeriod").addEventListener("click", function () {
+    var val = document.getElementById("periodDate").value;
+    if (!val) { alert("Pick the first day of the period first."); return; }
+    if (state.periods.indexOf(val) !== -1) { alert("That date is already logged."); return; }
+    state.periods.push(val);
+    document.getElementById("periodDate").value = "";
+    afterChange();
+  });
+
+  document.getElementById("cycleLen").addEventListener("change", function () {
+    var v = parseInt(this.value, 10);
+    if (v >= 20 && v <= 45) { state.cycleLen = v; afterChange(); }
+  });
+  document.getElementById("periodLen").addEventListener("change", function () {
+    var v = parseInt(this.value, 10);
+    if (v >= 1 && v <= 10) { state.periodLen = v; afterChange(); }
+  });
+  document.getElementById("lutealLen").addEventListener("change", function () {
+    var v = parseInt(this.value, 10);
+    if (v >= 9 && v <= 17) { state.lutealLen = v; afterChange(); }
+  });
+  document.getElementById("autoCycle").addEventListener("change", function () {
+    state.autoCycle = this.checked;
+    afterChange();
+  });
+
+  // Default the date picker to today.
+  document.getElementById("periodDate").value = toKey(startOfDay(new Date()));
+
+  renderAll();
+})();
+</script>
+</body>
+</html>
